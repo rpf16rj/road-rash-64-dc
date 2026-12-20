@@ -1,0 +1,25 @@
+# Game data: never commit
+*.z64
+*.n64
+*.v64
+*.rom
+*.cdi
+*.gdi
+*.iso
+*.bin
+*.BIN
+
+# Generated from the ROM by N64Recomp (the game's code translated to C)
+RecompiledFuncs/
+rsp/aspMain.cpp
+
+# Build output
+build/
+*.elf
+*.o
+*.log
+
+# Your own logo/box art for the VMU generator, its outputs and dc-load logs
+art/
+dreamcolor/
+dreamcolor_vmu/

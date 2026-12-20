@@ -1,0 +1,216 @@
+# N64Recomp configuration for the Road Rash 64 (USA v1.0) Dreamcast port.
+# Paths are relative to this file. Run tools/generate.sh from the repo root.
+#
+# Symbols and the boot stubs below come from linkssy2/RoadRash64Recompiled (GPL-3.0), the
+# N64Recomp PC port. Its gameplay/presentation hooks are PC features and are not used here.
+[input]
+entrypoint = 0x80000400
+rom_file_path = "roadrash64.z64"
+symbols_file_path = "symbols/roadrash64.us.syms.bootstrap.toml"
+output_func_path = "RecompiledFuncs"
+functions_per_output_file = 50
+uses_mips3_float_mode = false
+
+[patches]
+stubs = [
+    # Early boot cache sweeps: nothing to do on the host.
+    "func_800097EC",
+    "func_80009808",
+    # Early boot exception/debug path (unreachable once the exception body is stubbed).
+    "__osException_8000983C",
+    "func_80009C50",
+]
+ignored = [
+    # Road-Rash-specific split tail of the exception handler.
+    "__osExceptionTail_80089A78",
+]
+
+# Idle thread: after starting the game thread it lowers its priority to 0 and spins
+# (j 0x8000A050). Sleep in the KOS scheduler instead.
+[[patches.hook]]
+func = "func_80009FBC"
+text = "pause_self(rdram);"
+before_vram = 0x8000A050
+
+# Boot breadcrumbs (same call sites the PC port traces): each prints once over serial/dcload
+# and the last one reached is shown in the stall report.
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x80088EC0);"
+before_vram = 0x8005AC48
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8001BCF0);"
+before_vram = 0x8005AC50
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8001BD50);"
+before_vram = 0x8005AC88
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x80020FE0);"
+before_vram = 0x8005AC90
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8001CB60);"
+before_vram = 0x8005ADDC
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8000A060);"
+before_vram = 0x8005ADE4
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x800900D0);"
+before_vram = 0x8005ADEC
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8001EDE4);"
+before_vram = 0x8005ADF4
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8007A3E8);"
+before_vram = 0x8005ADFC
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8007A930);"
+before_vram = 0x8005AE04
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8000CEE0);"
+before_vram = 0x8005AE0C
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8001EDF0);"
+before_vram = 0x8005AE38
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8000B6FC);"
+before_vram = 0x8005AE44
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x800698E4);"
+before_vram = 0x8005AE50
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8001A69C);"
+before_vram = 0x8005AE58
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x80047EB8);"
+before_vram = 0x8005AE60
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x80079950);"
+before_vram = 0x8005AE68
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x80046730);"
+before_vram = 0x8005AE70
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8001B600);"
+before_vram = 0x8005AE78
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8005884C);"
+before_vram = 0x8005AE80
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x80058894);"
+before_vram = 0x8005AE88
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x80058A70);"
+before_vram = 0x8005AEA4
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x80058B14);"
+before_vram = 0x8005AEAC
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8000FB90);"
+before_vram = 0x8005AEBC
+
+[[patches.hook]]
+func = "game_thread_entry_8005AC00"
+text = "rr64_stage(0x8004E830);"
+before_vram = 0x8005AEC4
+
+
+# Heap allocator trace (func_8001BDF8(pool, size) spins forever when nothing fits): logs the
+# first allocations and dumps the pool once when a request cannot be satisfied.
+[[patches.hook]]
+func = "func_8001BDF8"
+text = "rr64_alloc_trace(rdram, (uint32_t)ctx->r4, (uint32_t)ctx->r5, (uint32_t)ctx->r31);"
+
+# Main-loop probe: once a second prints the game mode and frame timing globals (the same ones
+# the PC port traces at 0x8004E924).
+[[patches.hook]]
+func = "func_8004E830"
+text = "rr64_frame_probe(rdram);"
+
+# AICA hardware voices: mirror the libmus n_audio synthesizer (n_alSyn*, no synth argument,
+# identified by the AL_FILTER_* event type each one posts) onto AICA channels
+# (src/dc_aica_synth.cpp, shared with the California Speed port).
+[[patches.hook]]
+# n_alSynStartVoice(voice, wavetable)  (AL_FILTER_START_VOICE 0xE)
+func = "func_80087120"
+text = "{ void dc_syn_start_voice(uint8_t*, uint32_t, uint32_t); dc_syn_start_voice(rdram, (uint32_t)ctx->r4, (uint32_t)ctx->r5); }"
+
+[[patches.hook]]
+# n_alSynStopVoice(voice)  (AL_FILTER_STOP_VOICE 0xF)
+func = "func_800871B0"
+text = "{ void dc_syn_stop_voice(uint8_t*, uint32_t); dc_syn_stop_voice(rdram, (uint32_t)ctx->r4); }"
+
+[[patches.hook]]
+# n_alSynSetPitch(voice, f32 pitch in a1)  (AL_FILTER_SET_PITCH 7)
+func = "func_80086FE0"
+text = "{ void dc_syn_set_pitch(uint8_t*, uint32_t, uint32_t); dc_syn_set_pitch(rdram, (uint32_t)ctx->r4, (uint32_t)ctx->r5); }"
+
+[[patches.hook]]
+# n_alSynSetVol(voice, s16 vol, ALMicroTime t)  (AL_FILTER_SET_VOLUME 0xB)
+func = "func_80087070"
+text = "{ void dc_syn_set_vol(uint8_t*, uint32_t, int32_t, uint32_t); dc_syn_set_vol(rdram, (uint32_t)ctx->r4, (int32_t)(int16_t)ctx->r5, (uint32_t)ctx->r6); }"
+
+[[patches.hook]]
+# n_alSynSetPan(voice, u8 pan)  (AL_FILTER_SET_PAN 0xC)
+func = "func_80086F50"
+text = "{ void dc_syn_set_pan(uint8_t*, uint32_t, uint32_t); dc_syn_set_pan(rdram, (uint32_t)ctx->r4, (uint32_t)ctx->r5 & 0xFF); }"
+
+[[patches.hook]]
+# n_alSynSetFXMix(voice, u8 fxmix)  (AL_FILTER_SET_FXAMT 0x10)
+func = "func_80086EB0"
+text = "{ void dc_syn_set_fxmix(uint8_t*, uint32_t, uint32_t); dc_syn_set_fxmix(rdram, (uint32_t)ctx->r4, (uint32_t)ctx->r5 & 0xFF); }"
+
+
+[[patches.hook]]
+# Rumble (func_8000B4E0, once per frame): gameplay writes a per-controller countdown at
+# 0x800B0AA8 + 2*ch when the rider crashes or is hit, and this function decrements it. The game
+# only drives the motor when the controller holds a Rumble Pak, but on the Dreamcast the
+# controller always holds the VMU (the virtual Controller Pak for saves) plus a Puru Puru Pack.
+# So the port drives the Puru Puru Pack from the countdown directly.
+func = "func_8000B4E0"
+text = "{ extern void rr64_rumble_frame(uint8_t*); rr64_rumble_frame(rdram); }"
