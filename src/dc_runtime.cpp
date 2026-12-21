@@ -946,6 +946,7 @@ extern "C" void yield_self(uint8_t* rdram) {
  * ============================================================================ */
 namespace {
 
+#include "dc_vmu_icon.h"
 constexpr size_t PAK_SIZE = 0x8000;
 constexpr size_t PAK_BLOCK = 32;
 constexpr uint16_t PAK_BLOCKS = PAK_SIZE / PAK_BLOCK;
@@ -995,6 +996,50 @@ void format_fresh_pak(DcPak& pak, int channel) {
     }
 }
 
+/* Compact VMU save ("DCP2"): magic, a 128-bit page bitmap, then every 256-byte Controller Pak
+ * page that is not all zero (loading zero-fills the rest). A pak with one game note takes a few
+ * VMU blocks instead of the 65 of the whole 32 KiB image. If packing does not save space the bare
+ * 32 KiB image is written (the older format, which still loads). One shared buffer, no copies:
+ * the runtime is short of RAM (Road Rash 64). */
+constexpr size_t PAK_PAGE = 256;
+constexpr size_t PAK_PAGES = PAK_SIZE / PAK_PAGE;
+constexpr size_t PAK_PACK_HDR = 4 + PAK_PAGES / 8;
+uint8_t s_pak_io_buf[PAK_SIZE];
+mutex_t s_pak_io_mutex = MUTEX_INITIALIZER;
+
+/* Returns the packed size, or 0 when the packed form would not be smaller than the image. */
+size_t pak_pack(const uint8_t* img, uint8_t* out) {
+    out[0] = 'D'; out[1] = 'C'; out[2] = 'P'; out[3] = '2';
+    uint8_t* bm = out + 4;
+    memset(bm, 0, PAK_PAGES / 8);
+    size_t n = PAK_PACK_HDR;
+    for (size_t pg = 0; pg < PAK_PAGES; pg++) {
+        const uint8_t* p = img + pg * PAK_PAGE;
+        size_t i = 0;
+        while (i < PAK_PAGE && p[i] == 0) i++;
+        if (i == PAK_PAGE) continue;
+        if (n + PAK_PAGE >= PAK_SIZE) return 0;
+        bm[pg >> 3] |= (uint8_t)(1u << (pg & 7));
+        memcpy(out + n, p, PAK_PAGE);
+        n += PAK_PAGE;
+    }
+    return n;
+}
+
+bool pak_unpack(const uint8_t* in, size_t len, uint8_t* img) {
+    if (len < PAK_PACK_HDR || in[0] != 'D' || in[1] != 'C' || in[2] != 'P' || in[3] != '2') return false;
+    memset(img, 0, PAK_SIZE);
+    const uint8_t* bm = in + 4;
+    size_t n = PAK_PACK_HDR;
+    for (size_t pg = 0; pg < PAK_PAGES; pg++) {
+        if (!(bm[pg >> 3] & (1u << (pg & 7)))) continue;
+        if (n + PAK_PAGE > len) return false;
+        memcpy(img + pg * PAK_PAGE, in + n, PAK_PAGE);
+        n += PAK_PAGE;
+    }
+    return true;
+}
+
 void vmu_pak_path(int ch, char* out, size_t cap) { snprintf(out, cap, "/vmu/%c1/RR64PAK", 'a' + (ch & 3)); }
 void ram_pak_path(int ch, char* out, size_t cap) { snprintf(out, cap, "/ram/rr64_pak%d.mpk", ch + 1); }
 
@@ -1009,9 +1054,13 @@ void load_pak_if_needed(int ch) {
     vmu_pak_path(ch, vpath, sizeof(vpath));
     file_t vf = fs_open(vpath, O_RDONLY);
     if (vf != FILEHND_INVALID) {
-        ssize_t got = fs_read(vf, pak.data, PAK_SIZE);
+        mutex_lock(&s_pak_io_mutex);
+        ssize_t got = fs_read(vf, s_pak_io_buf, PAK_SIZE);
         fs_close(vf);
-        if (got == (ssize_t)PAK_SIZE) {
+        bool ok = got > 0 && pak_unpack(s_pak_io_buf, (size_t)got, pak.data);
+        if (!ok && got >= (ssize_t)PAK_SIZE) { memcpy(pak.data, s_pak_io_buf, PAK_SIZE); ok = true; }  /* bare 32 KiB image */
+        mutex_unlock(&s_pak_io_mutex);
+        if (ok) {
             printf("[RR64 DC] Controller Pak %d loaded from %s\n", ch + 1, vpath);
             return;
         }
@@ -1033,9 +1082,17 @@ void save_pak_to_storage(int ch, const uint8_t* snapshot) {
     strcpy(pkg.desc_short, "Road Rash 64");
     strcpy(pkg.desc_long, "Road Rash 64 Controller Pak");
     strcpy(pkg.app_id, "ROADRASH64_DC");
-    pkg.icon_cnt = 0;
-    pkg.data_len = PAK_SIZE;
-    pkg.data = snapshot;
+    pkg.icon_cnt = 1;
+    pkg.icon_anim_speed = 0;
+    pkg.eyecatch_type = VMUPKG_EC_NONE;
+    memcpy(pkg.icon_pal, k_vmu_icon_pal, sizeof(pkg.icon_pal));
+    pkg.icon_data = (uint8_t*)k_vmu_icon_data;
+    mutex_lock(&s_pak_io_mutex);
+    size_t packed = pak_pack(snapshot, s_pak_io_buf);
+    const uint8_t* body = s_pak_io_buf;
+    if (packed == 0) { packed = PAK_SIZE; body = snapshot; }
+    pkg.data_len = (int)packed;
+    pkg.data = body;
 
     /* Give the file a proper VMU header through the filesystem, which builds it (and its
      * CRC) on close; writing a prebuilt package made KOS store it as headerless data. */
@@ -1045,10 +1102,11 @@ void save_pak_to_storage(int ch, const uint8_t* snapshot) {
     file_t vf = fs_open(vpath, O_WRONLY | O_TRUNC);
     if (vf != FILEHND_INVALID) {
         if (fs_vmu_set_header(vf, &pkg) == 0 &&
-            fs_write(vf, snapshot, PAK_SIZE) == (ssize_t)PAK_SIZE) saved_vmu = true;
+            fs_write(vf, body, packed) == (ssize_t)packed) saved_vmu = true;
         if (fs_close(vf) != 0) saved_vmu = false;
     }
-    printf("[RR64 DC] Controller Pak %d %s %s\n", ch + 1, saved_vmu ? "saved to" : "FAILED to save to", vpath);
+    mutex_unlock(&s_pak_io_mutex);
+    printf("[RR64 DC] Controller Pak %d %s %s (%u bytes)\n", ch + 1, saved_vmu ? "saved to" : "FAILED to save to", vpath, (unsigned)packed);
 
     if (!saved_vmu) {
         char rpath[40];

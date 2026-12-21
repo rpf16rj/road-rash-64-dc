@@ -31,7 +31,7 @@ build turns it into C locally. Do not share the generated code, the ROM or the b
 | Frame rate | Races ~43-50 fps in Flycast; on a real console between ~18 and 40+ fps depending on the scene |
 | Graphics | Correct in the tested races and selection screens |
 | Music / SFX | Hardware AICA voices; the music tracks are streamed from the ROM |
-| Saves | Controller Pak emulated on the VMU (`/vmu/a1/RR64PAK`, needs 65 free blocks) |
+| Saves | Controller Pak emulated on the VMU (`/vmu/a1/RR64PAK`, compact: only the used pages, a few blocks) |
 | Rumble | Driven from the game's crash/hit countdown onto the Jump Pack; not yet confirmed on hardware |
 | VMU screen | Pixel version of the logo on every VMU; colour image for DreamColor Plus |
 | Real hardware | Plays; crashes and hangs are drawn on the TV (see [docs/PORT_NOTES.md](docs/PORT_NOTES.md#debugging-on-a-real-console)) |

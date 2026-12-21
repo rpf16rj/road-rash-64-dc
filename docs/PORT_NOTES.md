@@ -88,8 +88,9 @@ follows.
 N64Recomp leaves the `osPfs*` functions to the runtime. `src/dc_pfs.cpp` implements them on a
 32 KiB pak image per controller, following the model of the PC port's virtual Controller Pak (16
 files, 123 pages of 256 bytes). `dc_runtime.cpp` loads the image from `/vmu/a1/RR64PAK` and writes
-it back a moment after it changes. The file needs **65 free blocks** on the VMU; with less the
-save fails (the console log says how many blocks are free).
+it back a moment after it changes. The file is compact ("DCP2": a page bitmap plus only the
+pages in use), so it takes a few VMU blocks instead of the 65 of the whole 32 KiB image, and it
+carries a save icon. Old full-size saves still load.
 
 ## Rumble
 

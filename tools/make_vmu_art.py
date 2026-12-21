@@ -1,7 +1,6 @@
 """Generate the Road Rash 64 VMU screen: src/dc_vmu_art.h (48x32 frame drawn on every VMU), the
 DreamColor Plus colour version under dreamcolor_vmu/, and previews under art/.
-Run: python tools/make_vmu_art.py [cover image]   (default art/road_rash_64.jpeg: your own copy of
-the game's logo, used only for the DreamColor colour image; it is not part of this repository)"""
+Run: python tools/make_vmu_art.py [cover image]   (default art/road_rash_64.jpeg)"""
 import sys
 W,H=48,32
 g=[[0]*W for _ in range(H)]
@@ -108,5 +107,8 @@ color_src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "art", "roa
 os.makedirs(os.path.join(root, "art"), exist_ok=True)
 h = vmu_out.write_header(os.path.join(root, "src", "dc_vmu_art.h"), g, "k_vmu_lcd", "Road Rash 64")
 vmu_out.write_dreamcolor(os.path.join(root, "dreamcolor_vmu"), "ROAD_RASH_64_DC", h, color_src, os.path.join(root, "art"))
+# Save-file icon: the colour image reduced to 32x32, 16 colours (vmu_out.write_icon_header).
+icon = vmu_out.write_icon_header(os.path.join(root, "src", "dc_vmu_icon.h"), color_src, "Road Rash 64")
+vmu_out.write_icon_preview(icon, os.path.join(root, "art", "vmu_icon_preview.png"))
 vmu_out.write_mono_preview(g, os.path.join(root, "art", "vmu_mono_preview.png"))
 print(f"hash 0x{h:08X}")
