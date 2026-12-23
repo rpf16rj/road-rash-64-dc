@@ -15,7 +15,7 @@ ENGINE_OBJS := \
 	build/src/dc_gfx_pvr.o \
 	build/src/dc_rsp_audio.o \
 	build/src/dc_aica_synth.o \
-	build/src/dc_pfs.o \
+	build/src/dc_pfs.o build/src/dc_menu.o build/src/dc_cheats.o \
 	build/src/dc_crash.o \
 	build/src/dc_runtime.o
 
@@ -42,7 +42,7 @@ build/RecompiledFuncs/%.o: RecompiledFuncs/%.cpp
 	@mkdir -p $(dir $@)
 	kos-c++ -O2 -std=gnu++20 -fno-strict-aliasing $(INC_FLAGS) -c $< -o $@
 
-build/src/dc_gfx_pvr.o: src/dc_gfx_pvr.c
+build/src/dc_gfx_pvr.o: src/dc_gfx_pvr.c src/dc_notice.h src/dc_notice_img.h
 	@mkdir -p $(dir $@)
 	kos-cc $(ENGINE_CFLAGS) -c $< -o $@
 

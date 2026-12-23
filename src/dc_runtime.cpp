@@ -114,7 +114,7 @@ static inline void timed_ext_wait(semaphore_t* sem) {
 static int32_t s_section_addrs[16] = { 0 };
 extern "C" { static maple_device_t* dc_rumble_dev(int ch); }
 extern "C" void dc_gfx_take_vb_stats(uint32_t out[4]);
-extern "C" uint32_t g_dc_vb_dma_timeouts, g_dc_vb_dma_fallbacks;
+extern "C" uint32_t g_dc_vb_dma_timeouts, g_dc_vb_dma_fallbacks, g_dc_tex_fences;
 extern "C" { static int dc_gfx_busy_now(void); }
 extern "C" { extern uint32_t g_dc_stream_total, g_dc_stream_last_len, g_dc_decim_last_len; }
 extern "C" {
@@ -1151,6 +1151,29 @@ void* pak_flush_worker(void* arg) {
     return nullptr;
 }
 
+/* Restart the console as its power switch would. arch_exit() is no use here: it shuts KOS down
+ * and destroys every thread, including the one that called it, which ended in a crash screen. */
+[[noreturn]] void hard_reset(void) {
+    printf("[RR64 DC] reset from the controller\n");
+    /* Never cut a VMU write: let a pending save start, then wait for the one in progress. */
+    for (int i = 0; i < 60; i++) {
+        bool dirty = false;
+        mutex_lock(&s_pak_mutex);
+        for (int ch = 0; ch < 4; ch++) dirty |= s_paks[ch].dirty;
+        mutex_unlock(&s_pak_mutex);
+        if (!dirty) break;
+        thd_sleep(50);
+    }
+    for (int i = 0; i < 100 && mutex_trylock(&s_pak_io_mutex) != 0; i++) thd_sleep(50);
+
+    irq_disable();
+    spu_disable();
+    *(volatile uint32_t*)0xA05F6890u = 0x7611u;   /* SB_SFRES: system reset */
+    for (volatile int i = 0; i < 2000000; i++) {}
+    reinterpret_cast<void (*)(void)>(0xA0000000u)();   /* not reset yet: enter the BIOS directly */
+    for (;;) {}
+}
+
 inline bool dc_controller_present(int ch) {
     return (ch >= 0 && ch < 4) && (maple_enum_type(ch, MAPLE_FUNC_CONTROLLER) != nullptr);
 }
@@ -1681,10 +1704,10 @@ static void gfx_task_core(uint8_t* rdram, uint32_t dl) {
         const unsigned long aud_ms = (unsigned long)(s_perf_aud_us / 1000ULL);
         const unsigned long blk_ms = (unsigned long)(s_perf_block_us / 1000ULL);
         const unsigned long used = gfx_ms + aud_ms + blk_ms;
-        printf("[RR64 PERF]   rom cache misses %lu (%lu ms reading disc) | vi period %lu swaps %lu | list dma timeouts %lu fallbacks %lu\n",
+        printf("[RR64 PERF]   rom cache misses %lu (%lu ms reading disc) | vi period %lu swaps %lu | list dma timeouts %lu fallbacks %lu | tex fences %lu\n",
                (unsigned long)g_rom_miss_count, (unsigned long)(g_rom_miss_us / 1000u),
                (unsigned long)s_vi_retrace_period, (unsigned long)s_perf_swaps,
-               (unsigned long)g_dc_vb_dma_timeouts, (unsigned long)g_dc_vb_dma_fallbacks);
+               (unsigned long)g_dc_vb_dma_timeouts, (unsigned long)g_dc_vb_dma_fallbacks, (unsigned long)g_dc_tex_fences);
         s_perf_swaps = 0;
         {
             uint32_t ys[9];
@@ -1889,6 +1912,20 @@ static void fill_cont_status(OSContStatus* data, uint8_t* bitpattern_out) {
     if (bitpattern_out) *bitpattern_out = pat;
 }
 
+/* Called a few times per second by the HANG_WATCH thread, so the buttons also work while the
+ * game is loading or stuck. */
+extern "C" void dc_reset_poll(void) {
+    constexpr uint32_t COMBO = CONT_START | CONT_A | CONT_B | CONT_X | CONT_Y;
+    for (int ch = 0; ch < 4; ch++) {
+        maple_device_t* dev = maple_enum_type(ch, MAPLE_FUNC_CONTROLLER);
+        cont_state_t* st = dev ? static_cast<cont_state_t*>(maple_dev_status(dev)) : nullptr;
+        if (st && (st->buttons & COMBO) == COMBO) hard_reset();
+    }
+#ifdef DC_RESET_TEST   /* ms after power-on: tests the reset without a controller */
+    if (timer_ns_gettime64() / 1000000u >= DC_RESET_TEST) hard_reset();
+#endif
+}
+
 void osContInit_recomp(uint8_t* rdram, recomp_context* ctx) {
     PTR(OSMesgQueue) mq = (int32_t)ctx->r4;
     PTR(u8) bitpat_ptr = (int32_t)ctx->r5;
@@ -1925,10 +1962,7 @@ void osContGetReadData_recomp(uint8_t* rdram, recomp_context* ctx) {
         cont_state_t* st = static_cast<cont_state_t*>(maple_dev_status(dev));
         if (!st)  { MEM_BU(6 * ch + 4, pad_base) = 0x08; continue; }
 
-        if ((st->buttons & (CONT_START | CONT_A | CONT_B | CONT_X | CONT_Y)) ==
-            (CONT_START | CONT_A | CONT_B | CONT_X | CONT_Y)) {
-            arch_exit();
-        }
+    /* A+B+X+Y+Start is handled by dc_reset_poll(). */
 
         uint16_t n64_btn = 0;
         /* Road Rash 64: Z accelerates, B brakes, A wheelies, C-left/C-right attack.
@@ -1958,11 +1992,16 @@ void osContGetReadData_recomp(uint8_t* rdram, recomp_context* ctx) {
 #else
 #define RR64_AUTOPLAY_GAS 1
 #endif
-        /* Test build only: scripted input from boot to a Thrash race, then hold A (accelerate). */
+#ifndef RR64_AUTOPLAY_FIGHT   /* 1: stay on the starting grid and only attack */
+#define RR64_AUTOPLAY_FIGHT 0
+#endif
+        /* Test build only: scripted input from boot to a Thrash race, then hold Z (accelerate). */
         if (ch == 0) {
             static const struct { uint32_t ms; uint16_t btn; } k_script[] = {
                 {25000, 0x1000}, {29000, 0x0800}, {30000, 0x0800}, {31000, 0x8000},
+#ifndef RR64_SEL_LEVEL
                 {35000, 0x8000},
+#endif
 #ifndef RR64_AUTOPLAY_BIKE
                 {39000, 0x8000}, {45000, 0x8000},
 #endif
@@ -1970,7 +2009,19 @@ void osContGetReadData_recomp(uint8_t* rdram, recomp_context* ctx) {
             uint32_t t = (uint32_t)((timer_ns_gettime64() - s_boot_ns) / 1000000ULL);
             for (const auto& k : k_script)
                 if (t >= k.ms && t < k.ms + 300) n64_btn |= k.btn;
-            if (t >= 62000 && RR64_AUTOPLAY_GAS) n64_btn |= 0x2000;  /* hold Z: accelerate */
+#ifdef RR64_SEL_LEVEL   /* with RR64_AUTOPLAY_BIKE: move the level and bike cursors, race from 70 s */
+            if (t >= 34500 && t < 34500 + RR64_SEL_LEVEL * 600u && (t - 34500) % 600u < 150u) n64_btn |= 0x0100;
+            if ((t >= 47000 && t < 47300) || (t >= 66000 && t < 66300) || (t >= 72000 && t < 72300)) n64_btn |= 0x8000;
+            if (t >= 50000 && t < 50000 + RR64_SEL_BIKE * 600u && (t - 50000) % 600u < 150u) n64_btn |= 0x0100;
+            if (t >= 84000) n64_btn |= 0x2000;
+#endif
+#ifdef RR64_AUTOPLAY_CAMPAIGN   /* with RR64_AUTOPLAY_BIKE: new game, one letter, 20 bikes to the right in the shop, buy, race */
+            n64_btn = (t >= 25000 && t < 25300) ? 0x1000
+                    : ((t >= 29000 && (t < 46000 || t >= 68000) && t % 4000u >= 1000u && t % 4000u < 1250u)) ? 0x8000 : (t >= 54000 && t < 66000 && t % 600u < 150u) ? 0x0100 : 0;
+            if (t >= 42500 && t < 44900) sy = t % 600u < 150u ? -80 : 0;
+#endif
+            if (t >= 62000 && RR64_AUTOPLAY_GAS && !RR64_AUTOPLAY_FIGHT) n64_btn |= 0x2000;  /* hold Z: accelerate */
+            if (t >= 66000 && RR64_AUTOPLAY_GAS && t % 700u < 150u) n64_btn |= (t / 700u) & 1u ? 0x0001 : 0x0002;  /* attacks */
         }
 #endif
         MEM_HU(6 * ch + 0, pad_base) = n64_btn;
@@ -2083,9 +2134,12 @@ void osEPiStartDma_recomp(uint8_t* rdram, recomp_context* ctx) {
 
 KOS_INIT_FLAGS(INIT_DEFAULT);
 
+extern "C" void dc_cheats_menu(void);
+
 int main(int argc, char** argv) {
     (void)argc; (void)argv;
     thd_set_hz(1000);
+    dc_cheats_menu();
     s_boot_ns = timer_ns_gettime64();
     sem_init(&s_ext_sem, 0);
 

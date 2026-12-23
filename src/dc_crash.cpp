@@ -15,6 +15,7 @@
 #include <string.h>
 
 extern "C" kthread_t* dc_dbg_active_kthd(void);
+extern "C" void dc_reset_poll(void);
 
 namespace {
 
@@ -196,7 +197,8 @@ int list_thread(kthread_t* t, void*) {
 
 void* hang_watch(void*) {
     for (;;) {
-        thd_sleep(1000);
+        thd_sleep(200);
+        dc_reset_poll();
         if (s_frames == 0 || s_reported) continue;
         uint64_t now = timer_ms_gettime64();
         if (now - s_last_frame_ms < HANG_MS) continue;

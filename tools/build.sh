@@ -50,10 +50,14 @@ mkdir -p "$OUT/data"
 sh-elf-objcopy -R .stack -O binary roadrash64_stripped.elf "$OUT/roadrash64.bin"
 "$KOS_BASE/utils/scramble/scramble" "$OUT/roadrash64.bin" "$OUT/data/1ST_READ.BIN"
 cp roadrash64.z64 "$OUT/data/roadrash64.z64"
-"$KOS_BASE/utils/makeip/makeip" -g "ROAD RASH 64" -f "$OUT/IP.BIN"
+"$KOS_BASE/utils/makeip/makeip" -g "ROAD RASH 64" -n DCRR64 -l disc/iplogo.png -f "$OUT/IP.BIN"
+
+# Cover shown by GDMenu / openMenu (256x256), if there is one.
+if [ -f disc/0GDTEX.PVR ]; then cp disc/0GDTEX.PVR "$OUT/data/"; fi
 
 # Second session of a standard self-booting Mil-CD layout starts at LBA 11702.
-mkisofs -C 0,11702 -V ROADRASH64 -G "$OUT/IP.BIN" -r -J -l -o "$OUT/data.iso" "$OUT/data"
+# CD_MB=700 fills the disc with a dummy file (see tools/fill_cd.sh); by default the CDI is small.
+bash tools/fill_cd.sh ROADRASH64 "$OUT/IP.BIN" "$OUT/data" "$OUT/data.iso" "${CD_MB:-0}"
 
 CDI4DC="${CDI4DC:-$ROOT/build/img4dc/build/cdi4dc/cdi4dc}"
 if [ ! -x "$CDI4DC" ]; then

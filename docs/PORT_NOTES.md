@@ -114,6 +114,18 @@ CPU goes to the renderer, as in California Speed. Two experiments that did not h
   console, and the only hardware wait in the frame. The freeze at the end of a race (Big Game,
   race 6) stopped once the renderer went back to store queues.
 
+## Start menu, notices and reset
+
+- `src/dc_menu.cpp` runs before the PVR starts and draws with the BIOS font. `src/dc_cheats.cpp` holds what
+  is specific to the game; its hooks are at the end of `rr64_dc.toml`. Nothing touches the save.
+- A hook that calls a game function must pass the real recompiler context: a zeroed one has no valid
+  stack.
+- Restarting with Start + A + B + X + Y used `arch_exit()`, which destroys the calling game thread and
+  ended on the crash screen. `dc_reset_poll` now runs on the watchdog thread, waits for VMU writes and
+  resets the console through `0xA05F6890`.
+- Texture memory is only freed after the previous frame has finished rendering (`tex_vram_fence`):
+  `pvr_wait_ready` returns while the PVR may still be reading those textures.
+
 ## Debugging on a real console
 
 - `src/dc_crash.cpp` draws exceptions, failed asserts and hangs on the TV (PC, PR, TEA, threads,

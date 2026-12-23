@@ -214,3 +214,155 @@ text = "{ void dc_syn_set_fxmix(uint8_t*, uint32_t, uint32_t); dc_syn_set_fxmix(
 # So the port drives the Puru Puru Pack from the countdown directly.
 func = "func_8000B4E0"
 text = "{ extern void rr64_rumble_frame(uint8_t*); rr64_rumble_frame(rdram); }"
+
+# Start menu options (src/dc_cheats.cpp)
+
+[[patches.hook]]
+func = "func_8004E830"
+text = "{ void dc_cheat_frame(uint8_t*, recomp_context*); dc_cheat_frame(rdram, ctx); }"
+before_vram = 0x8004E830
+
+[[patches.hook]]
+func = "func_8002CD60"
+text = "{ uint32_t dc_cheat_bikes(uint8_t*, uint32_t, int); ctx->r3 = (int32_t)dc_cheat_bikes(rdram, (uint32_t)ctx->r3, 1); }"
+before_vram = 0x8002CF6C
+
+[[patches.hook]]
+func = "func_8002CD60"
+text = "{ uint32_t dc_cheat_bikes(uint8_t*, uint32_t, int); ctx->r3 = (int32_t)dc_cheat_bikes(rdram, (uint32_t)ctx->r3, 1); }"
+before_vram = 0x8002CF8C
+
+[[patches.hook]]
+func = "func_8002CD60"
+text = "{ uint32_t dc_cheat_shop(uint8_t*, uint32_t, uint32_t); ctx->r4 = (int32_t)dc_cheat_shop(rdram, (uint32_t)ctx->r4, 0); }"
+before_vram = 0x8002CFC0
+
+[[patches.hook]]
+func = "func_8002CD60"
+text = "{ uint32_t dc_cheat_bikes(uint8_t*, uint32_t, int); ctx->r2 = (int32_t)dc_cheat_bikes(rdram, (uint32_t)ctx->r2, 1); }"
+before_vram = 0x8002D240
+
+[[patches.hook]]
+func = "func_8002CD60"
+text = "{ uint32_t dc_cheat_shop(uint8_t*, uint32_t, uint32_t); ctx->r4 = (int32_t)dc_cheat_shop(rdram, (uint32_t)ctx->r4, (uint32_t)ctx->r5); }"
+before_vram = 0x8002D260
+
+[[patches.hook]]
+func = "func_8002CD60"
+text = "{ uint32_t dc_cheat_bikes(uint8_t*, uint32_t, int); ctx->r3 = (int32_t)dc_cheat_bikes(rdram, (uint32_t)ctx->r3, 1); }"
+before_vram = 0x8002D290
+
+[[patches.hook]]
+func = "func_8002DC30"
+text = "{ uint32_t dc_cheat_bikes(uint8_t*, uint32_t, int); ctx->r2 = (int32_t)dc_cheat_bikes(rdram, (uint32_t)ctx->r2, 1); }"
+before_vram = 0x8002DE24
+
+[[patches.hook]]
+func = "func_8002DC30"
+text = "{ uint32_t dc_cheat_bikes(uint8_t*, uint32_t, int); ctx->r2 = (int32_t)dc_cheat_bikes(rdram, (uint32_t)ctx->r2, 1); }"
+before_vram = 0x8002DE50
+
+[[patches.hook]]
+func = "func_8002DC30"
+text = "{ uint32_t dc_cheat_shop(uint8_t*, uint32_t, uint32_t); ctx->r5 = (int32_t)dc_cheat_shop(rdram, (uint32_t)ctx->r5, 0); }"
+before_vram = 0x8002DE88
+
+[[patches.hook]]
+func = "func_800256C0"
+text = "{ uint32_t dc_cheat_bikes(uint8_t*, uint32_t, int); ctx->r6 = (int32_t)dc_cheat_bikes(rdram, (uint32_t)ctx->r6, 0); }"
+before_vram = 0x80026D00
+
+[[patches.hook]]
+func = "func_800256C0"
+text = "{ uint32_t dc_cheat_bikes(uint8_t*, uint32_t, int); ctx->r6 = (int32_t)dc_cheat_bikes(rdram, (uint32_t)ctx->r6, 0); }"
+before_vram = 0x80026D70
+
+[[patches.hook]]
+func = "func_80027A90"
+text = "{ uint32_t dc_cheat_bikes(uint8_t*, uint32_t, int); ctx->r6 = (int32_t)dc_cheat_bikes(rdram, (uint32_t)ctx->r6, 0); }"
+before_vram = 0x80029860
+
+[[patches.hook]]
+func = "func_80027A90"
+text = "{ uint32_t dc_cheat_bikes(uint8_t*, uint32_t, int); ctx->r6 = (int32_t)dc_cheat_bikes(rdram, (uint32_t)ctx->r6, 0); }"
+before_vram = 0x800298C8
+
+[[patches.hook]]
+func = "func_800256C0"
+text = "{ uint32_t dc_cheat_bike(uint8_t*, uint32_t, uint32_t); ctx->r2 = (int32_t)dc_cheat_bike(rdram, 0x800A66B0u, (uint32_t)ctx->r2); }"
+before_vram = 0x80026DE8
+
+[[patches.hook]]
+func = "func_80027A90"
+text = "{ uint32_t dc_cheat_bike(uint8_t*, uint32_t, uint32_t); ctx->r2 = (int32_t)dc_cheat_bike(rdram, 0x8009EF3Cu + (uint32_t)ctx->r17 * 4, (uint32_t)ctx->r2); }"
+before_vram = 0x80029948
+
+[[patches.hook]]
+func = "func_80061224"
+text = "{ int dc_cheat_rider(uint8_t*, uint32_t); if (dc_cheat_rider(rdram, (uint32_t)ctx->r16)) goto L_80061408; }"
+before_vram = 0x800613D8
+
+[[patches.hook]]
+func = "func_800616BC"
+text = "{ int dc_cheat_rider(uint8_t*, uint32_t); if (dc_cheat_rider(rdram, (uint32_t)ctx->r3)) goto L_80061744; }"
+before_vram = 0x80061708
+
+[[patches.hook]]
+func = "func_80037554"
+text = "{ int dc_cheat_bike_damage(uint8_t*, uint32_t); if (dc_cheat_bike_damage(rdram, (uint32_t)ctx->r2)) ctx->f0.u32l = MEM_W(0x4F8, ctx->r2); }"
+before_vram = 0x80037598
+
+[[patches.hook]]
+func = "func_80060370"
+text = "{ int dc_cheat_hits(uint8_t*, uint32_t); if (dc_cheat_hits(rdram, (uint32_t)ctx->r17)) ctx->f2.fl = 4.0f; }"
+before_vram = 0x80060730
+
+[[patches.hook]]
+func = "func_80060370"
+text = "{ int dc_cheat_hits(uint8_t*, uint32_t); if (dc_cheat_hits(rdram, (uint32_t)ctx->r18)) ctx->f2.fl = 4.0f; }"
+before_vram = 0x80060898
+
+[[patches.hook]]
+func = "func_80065E98"
+text = "{ int dc_cheat_hits(uint8_t*, uint32_t); if (dc_cheat_hits(rdram, (uint32_t)ctx->r16)) { ctx->f20.fl *= 4.0f; goto L_80065F48; } }"
+before_vram = 0x80065EF8
+
+[[patches.hook]]
+func = "func_8006CF60"
+text = "{ void dc_cheat_weapons(uint8_t*, recomp_context*); dc_cheat_weapons(rdram, ctx); }"
+before_vram = 0x8006D864
+
+[[patches.hook]]
+func = "func_80036948"
+text = "{ float dc_cheat_gravity(uint8_t*, uint32_t, int, float); ctx->f4.fl = dc_cheat_gravity(rdram, (uint32_t)ctx->r18, 1, ctx->f4.fl); }"
+before_vram = 0x80036988
+
+[[patches.hook]]
+func = "func_80036948"
+text = "{ float dc_cheat_gravity(uint8_t*, uint32_t, int, float); ctx->f2.fl = dc_cheat_gravity(rdram, (uint32_t)ctx->r18, 1, ctx->f2.fl); }"
+before_vram = 0x800369A4
+
+[[patches.hook]]
+func = "func_80045960"
+text = "{ float dc_cheat_gravity(uint8_t*, uint32_t, int, float); ctx->f2.fl = dc_cheat_gravity(rdram, (uint32_t)ctx->r19, 0, ctx->f2.fl); }"
+before_vram = 0x800459E0
+
+[[patches.hook]]
+func = "func_80045960"
+text = "{ float dc_cheat_gravity(uint8_t*, uint32_t, int, float); ctx->f4.fl = dc_cheat_gravity(rdram, (uint32_t)ctx->r19, 0, ctx->f4.fl); }"
+before_vram = 0x80045A20
+
+[[patches.hook]]
+func = "func_80045960"
+text = "{ float dc_cheat_gravity(uint8_t*, uint32_t, int, float); ctx->f2.fl = dc_cheat_gravity(rdram, (uint32_t)ctx->r19, 0, ctx->f2.fl); }"
+before_vram = 0x80045A44
+
+[[patches.hook]]
+func = "func_8006AFFC"
+text = "{ int dc_cheat_freeze(uint8_t*, uint32_t); if (dc_cheat_freeze(rdram, (uint32_t)ctx->r16)) ctx->r3 = (int32_t)0x8005264C; }"
+before_vram = 0x8006B1C8
+
+[[patches.hook]]
+func = "func_8006AFFC"
+text = "{ int dc_cheat_freeze(uint8_t*, uint32_t); if (dc_cheat_freeze(rdram, (uint32_t)ctx->r16)) ctx->r2 = 0; }"
+before_vram = 0x8006B2F4

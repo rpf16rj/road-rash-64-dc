@@ -23,3 +23,8 @@ build/
 art/
 dreamcolor/
 dreamcolor_vmu/
+
+# Cover art and songs rendered from the ROM
+disc/0GDTEX.PVR
+*.raw
+musicas_previa/

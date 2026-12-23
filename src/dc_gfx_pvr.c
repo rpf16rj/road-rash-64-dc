@@ -177,6 +177,8 @@ typedef struct TexCacheSlot_ {
 static TexCacheSlot s_tex_cache[TEX_CACHE_SIZE];
 static uint32_t s_tex_lru_clock = 1;
 static uint32_t s_frame_start_lru = 1;
+static uint32_t s_prev_frame_start_lru = 1;
+uint32_t g_dc_tex_fences = 0;   /* evictions that had to wait for the previous render */
 
 static uint16_t __attribute__((aligned(32))) s_tex_staging[512 * 256];
 static uint8_t  __attribute__((aligned(32))) s_tmem[4096];
@@ -832,8 +834,18 @@ static inline void build_poly_hdr_fast(pvr_poly_hdr_t* out, int kind, TexCacheSl
     }
 }
 
+/* pvr_wait_ready() returns when the previous frame STARTS rendering, so the PVR may still be
+ * reading that frame's textures while this one is built. Call before freeing a texture whose
+ * last use was lru_tick: only one drawn in the previous frame has to wait for the render. */
+static void tex_vram_fence(uint32_t lru_tick) {
+    if (lru_tick < s_prev_frame_start_lru) return;
+    g_dc_tex_fences++;
+    pvr_wait_render_done();
+}
+
 static void tex_cache_clear(void) {
     pvr_wait_ready();
+    pvr_wait_render_done();
     for (int i = 0; i < TEX_CACHE_SIZE; i++) {
         if (s_tex_cache[i].used && s_tex_cache[i].pvr_tex) {
             pvr_mem_free(s_tex_cache[i].pvr_tex);
@@ -1160,6 +1172,7 @@ static TexCacheSlot* resolve_pvr_texture(int tile_idx) {
         return NULL;
     }
     if (target->used && target->pvr_tex) {
+        tex_vram_fence(target->lru_tick);
         pvr_mem_free(target->pvr_tex);
         target->pvr_tex = NULL;
         target->used = 0;
@@ -2955,6 +2968,9 @@ void dc_gfx_set_vi_width(uint32_t width) {
     }
 }
 
+#define DC_NOTICE_MS 6500u   /* gone before the legal text */
+#include "dc_notice.h"
+
 void dc_gfx_process_dl(uint8_t* rdram, uint32_t dl_addr) {
     s_rdram_cur = rdram;
     if (s_pvr_oom) {
@@ -3003,7 +3019,12 @@ void dc_gfx_process_dl(uint8_t* rdram, uint32_t dl_addr) {
     }
     s_vtx_pos_cnt = 0;
     s_vtx_neg_cnt = 0;
+    s_prev_frame_start_lru = s_frame_start_lru;
     s_frame_start_lru = s_tex_lru_clock;
+    /* Tiles still loaded from the last frame are drawn without a cache lookup: mark their
+     * textures as used now, or they could be evicted in the frame that shows them. */
+    for (int i = 0; i < 8; i++)
+        if (s_tile_gen[i] == s_tmem_gen && s_tile_slot[i]) s_tile_slot[i]->lru_tick = ++s_tex_lru_clock;
     s_tmem_rec_n = 0;
     s_tlut_rec_n = 0;
     s_strip_open = 0;
@@ -3065,6 +3086,7 @@ void dc_gfx_process_dl(uint8_t* rdram, uint32_t dl_addr) {
             }
         }
     }
+    dc_notice_draw();
     vb_close(PVR_LIST_TR_POLY, 2);
 
     pvr_scene_finish();
